@@ -1,6 +1,6 @@
 # Todo API GO
 
-A production-oriented RESTful Todo API built with Go, Gin, GORM, PostgreSQL, JWT authentication and Swagger.
+A RESTful Todo API built with Go, Gin, GORM, PostgreSQL, JWT authentication and Swagger.
 
 ## Features
 
