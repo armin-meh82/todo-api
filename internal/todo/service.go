@@ -1,23 +1,26 @@
 package todo
 
 import (
+	"context"
 	"errors"
 
+	"github.com/armin-meh82/todo-api/internal/apperrors"
 	"github.com/armin-meh82/todo-api/models"
-	_"gorm.io/gorm"
+	"gorm.io/gorm"
 )
 
 type Service struct {
-	repository *Repository
+	repository Repository
 }
 
-func NewService(repository *Repository) *Service {
+func NewService(repository Repository) *Service {
 	return &Service{
 		repository: repository,
 	}
 }
 
 func (s *Service) CreateTodo(
+	ctx context.Context,
 	userID uint,
 	req CreateTodoRequest,
 ) (*models.Todo, error) {
@@ -25,11 +28,14 @@ func (s *Service) CreateTodo(
 	todo := &models.Todo{
 		Title:       req.Title,
 		Description: req.Description,
-		UserID:      userID,
 		Completed:   false,
+		UserID:      userID,
 	}
 
-	err := s.repository.Create(todo)
+	err := s.repository.Create(
+		ctx,
+		todo,
+	)
 
 	if err != nil {
 		return nil, err
@@ -39,45 +45,78 @@ func (s *Service) CreateTodo(
 }
 
 func (s *Service) GetTodos(
+	ctx context.Context,
 	userID uint,
 ) ([]models.Todo, error) {
 
-	return s.repository.FindByUserID(userID)
-}
-
-func (s *Service) GetTodo(
-	todoID uint,
-	userID uint,
-) (*models.Todo, error) {
-
-	todo, err := s.repository.FindByID(todoID)
+	todos, err := s.repository.FindByUserID(
+		ctx,
+		userID,
+	)
 
 	if err != nil {
 		return nil, err
 	}
 
+	return todos, nil
+}
+
+func (s *Service) GetTodo(
+	ctx context.Context,
+	todoID uint,
+	userID uint,
+) (*models.Todo, error) {
+
+	todo, err := s.repository.FindByID(
+		ctx,
+		todoID,
+	)
+
+	if err != nil {
+
+		if errors.Is(
+			err,
+			gorm.ErrRecordNotFound,
+		) {
+			return nil, apperrors.ErrNotFound
+		}
+
+		return nil, err
+	}
+
 	if todo.UserID != userID {
-		return nil, errors.New("forbidden")
+		return nil, apperrors.ErrForbidden
 	}
 
 	return todo, nil
 }
 
-
 func (s *Service) UpdateTodo(
+	ctx context.Context,
 	todoID uint,
 	userID uint,
 	req UpdateTodoRequest,
 ) (*models.Todo, error) {
 
-	todo, err := s.repository.FindByID(todoID)
+	todo, err := s.repository.FindByID(
+		ctx,
+		todoID,
+	)
 
 	if err != nil {
+
+		if errors.Is(
+			err,
+			gorm.ErrRecordNotFound,
+		) {
+			return nil, apperrors.ErrNotFound
+		}
+
 		return nil, err
 	}
 
 	if todo.UserID != userID {
-		return nil, errors.New("forbidden")
+		return nil, apperrors.ErrForbidden
 	}
 
 	if req.Title != nil {
@@ -92,7 +131,10 @@ func (s *Service) UpdateTodo(
 		todo.Completed = *req.Completed
 	}
 
-	err = s.repository.Update(todo)
+	err = s.repository.Update(
+		ctx,
+		todo,
+	)
 
 	if err != nil {
 		return nil, err
@@ -101,23 +143,41 @@ func (s *Service) UpdateTodo(
 	return todo, nil
 }
 
-
-
-
 func (s *Service) DeleteTodo(
+	ctx context.Context,
 	todoID uint,
 	userID uint,
 ) error {
 
-	todo, err := s.repository.FindByID(todoID)
+	todo, err := s.repository.FindByID(
+		ctx,
+		todoID,
+	)
+
+	if err != nil {
+
+		if errors.Is(
+			err,
+			gorm.ErrRecordNotFound,
+		) {
+			return apperrors.ErrNotFound
+		}
+
+		return err
+	}
+
+	if todo.UserID != userID {
+		return apperrors.ErrForbidden
+	}
+
+	err = s.repository.Delete(
+		ctx,
+		todo,
+	)
 
 	if err != nil {
 		return err
 	}
 
-	if todo.UserID != userID {
-		return errors.New("forbidden")
-	}
-
-	return s.repository.Delete(todo)
+	return nil
 }

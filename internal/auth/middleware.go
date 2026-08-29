@@ -1,77 +1,63 @@
 package auth
 
 import (
-	"net/http"
+	"github.com/armin-meh82/todo-api/internal/apperrors"
 	"strings"
-	"os"
 
 	"github.com/gin-gonic/gin"
-	"github.com/golang-jwt/jwt/v5"
 )
 
-func AuthMiddleware() gin.HandlerFunc {
+func AuthMiddleware(secret string) gin.HandlerFunc {
 
 	return func(c *gin.Context) {
 
-		header := c.GetHeader("Authorization")
+		authHeader := c.GetHeader("Authorization")
 
-		if header == "" {
-			c.JSON(http.StatusUnauthorized, gin.H{
-				"error": "authorization header required",
-			})
-
-			c.Abort()
-			return
-		}
-
-		parts := strings.Split(header, " ")
-
-		if len(parts) != 2 || parts[0] != "Bearer" {
-			c.JSON(http.StatusUnauthorized, gin.H{
-				"error": "invalid authorization header",
-			})
+		if authHeader == "" {
+			apperrors.Handle(
+				c,
+				apperrors.ErrUnauthorized,
+			)
 
 			c.Abort()
 			return
 		}
 
-		tokenString := parts[1]
-
-		claims := jwt.MapClaims{}
-
-		token, err := jwt.ParseWithClaims(
-			tokenString,
-			claims,
-			func(token *jwt.Token) (interface{}, error) {
-				return []byte(getJWTSecret()), nil
-			},
+		parts := strings.SplitN(
+			authHeader,
+			" ",
+			2,
 		)
 
-		if err != nil || !token.Valid {
-			c.JSON(http.StatusUnauthorized, gin.H{
-				"error": "invalid token",
-			})
+		if len(parts) != 2 ||
+			!strings.EqualFold(parts[0], "Bearer") {
+
+			apperrors.Handle(
+				c,
+				apperrors.ErrUnauthorized,
+			)
 
 			c.Abort()
 			return
 		}
 
-		userID, ok := claims["user_id"].(float64)
+		claims, err := ValidateJWT(
+			parts[1],
+			secret,
+		)
 
-		if !ok {
-			c.JSON(http.StatusUnauthorized, gin.H{
-				"error": "invalid token claims",
-			})
+		if err != nil {
+			apperrors.Handle(
+				c,
+				apperrors.ErrUnauthorized,
+			)
 
 			c.Abort()
 			return
 		}
 
-		c.Set("userID", uint(userID))
+		c.Set("userID", claims.UserID)
 
 		c.Next()
 	}
-}
-func getJWTSecret() string {
-	return os.Getenv("JWT_SECRET")
 }

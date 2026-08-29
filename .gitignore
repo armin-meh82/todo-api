@@ -6,5 +6,5 @@
 *.log
 hint1.txt
 str.txt
-go.mod
-go.sum
+.gitignore
+

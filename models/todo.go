@@ -3,8 +3,8 @@ package models
 import "time"
 
 type Todo struct {
-	ID          uint      `gorm:"primaryKey"`
-	Title       string    `gorm:"not null"`
+	ID          uint   `gorm:"primaryKey"`
+	Title       string `gorm:"not null"`
 	Description string
 	Completed   bool
 

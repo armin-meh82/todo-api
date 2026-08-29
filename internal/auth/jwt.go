@@ -1,19 +1,33 @@
 package auth
 
 import (
-	"os"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 )
 
-func GenerateToken(userID uint) (string, error) {
+type Claims struct {
+	UserID uint `json:"user_id"`
 
-	secret := os.Getenv("JWT_SECRET")
+	jwt.RegisteredClaims
+}
 
-	claims := jwt.MapClaims{
-		"user_id": userID,
-		"exp":     time.Now().Add(24 * time.Hour).Unix(),
+func GenerateJWT(
+	userID uint,
+	secret string,
+) (string, error) {
+
+	claims := Claims{
+		UserID: userID,
+
+		RegisteredClaims: jwt.RegisteredClaims{
+			ExpiresAt: jwt.NewNumericDate(
+				time.Now().Add(24 * time.Hour),
+			),
+			IssuedAt: jwt.NewNumericDate(
+				time.Now(),
+			),
+		},
 	}
 
 	token := jwt.NewWithClaims(
@@ -21,5 +35,38 @@ func GenerateToken(userID uint) (string, error) {
 		claims,
 	)
 
-	return token.SignedString([]byte(secret))
+	return token.SignedString(
+		[]byte(secret),
+	)
+}
+
+func ValidateJWT(
+	tokenString string,
+	secret string,
+) (*Claims, error) {
+
+	token, err := jwt.ParseWithClaims(
+		tokenString,
+		&Claims{},
+		func(token *jwt.Token) (interface{}, error) {
+
+			if token.Method != jwt.SigningMethodHS256 {
+				return nil, jwt.ErrTokenSignatureInvalid
+			}
+
+			return []byte(secret), nil
+		},
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	claims, ok := token.Claims.(*Claims)
+
+	if !ok || !token.Valid {
+		return nil, jwt.ErrTokenInvalidClaims
+	}
+
+	return claims, nil
 }

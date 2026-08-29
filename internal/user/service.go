@@ -1,33 +1,51 @@
 package user
 
 import (
+	"context"
 	"errors"
 
+	"github.com/armin-meh82/todo-api/internal/apperrors"
 	"github.com/armin-meh82/todo-api/internal/auth"
 	"github.com/armin-meh82/todo-api/models"
+
 	"golang.org/x/crypto/bcrypt"
+	"gorm.io/gorm"
 )
 
 type Service struct {
-	repository *Repository
+	repository Repository
+	jwtSecret  string
 }
 
-func NewService(repository *Repository) *Service {
+func NewService(
+	repository Repository,
+	jwtSecret string,
+) *Service {
 	return &Service{
 		repository: repository,
+		jwtSecret:  jwtSecret,
 	}
 }
 
 func (s *Service) Register(
+	ctx context.Context,
 	username string,
 	email string,
 	password string,
 ) (*models.User, error) {
 
-	existingUser, err := s.repository.FindByEmail(email)
+	existingUser, err := s.repository.FindByEmail(
+		ctx,
+		email,
+	)
 
 	if err == nil && existingUser != nil {
-		return nil, errors.New("email already exists")
+		return nil, apperrors.ErrConflict
+	}
+
+	if err != nil &&
+		!errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, err
 	}
 
 	hashedPassword, err := bcrypt.GenerateFromPassword(
@@ -45,9 +63,7 @@ func (s *Service) Register(
 		Password: string(hashedPassword),
 	}
 
-	err = s.repository.Create(user)
-
-	if err != nil {
+	if err := s.repository.Create(ctx, user); err != nil {
 		return nil, err
 	}
 
@@ -55,14 +71,26 @@ func (s *Service) Register(
 }
 
 func (s *Service) Login(
+	ctx context.Context,
 	email string,
 	password string,
 ) (string, error) {
 
-	user, err := s.repository.FindByEmail(email)
+	user, err := s.repository.FindByEmail(
+		ctx,
+		email,
+	)
 
 	if err != nil {
-		return "", errors.New("invalid credentials")
+
+		if errors.Is(
+			err,
+			gorm.ErrRecordNotFound,
+		) {
+			return "", apperrors.ErrUnauthorized
+		}
+
+		return "", err
 	}
 
 	err = bcrypt.CompareHashAndPassword(
@@ -71,10 +99,13 @@ func (s *Service) Login(
 	)
 
 	if err != nil {
-		return "", errors.New("invalid credentials")
+		return "", apperrors.ErrUnauthorized
 	}
 
-	token, err := auth.GenerateToken(user.ID)
+	token, err := auth.GenerateJWT(
+		user.ID,
+		s.jwtSecret,
+	)
 
 	if err != nil {
 		return "", err

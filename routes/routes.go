@@ -3,6 +3,11 @@ package routes
 import (
 	"github.com/gin-gonic/gin"
 
+	swaggerFiles "github.com/swaggo/files"
+	ginSwagger "github.com/swaggo/gin-swagger"
+
+	_ "github.com/armin-meh82/todo-api/docs"
+
 	"github.com/armin-meh82/todo-api/internal/auth"
 	"github.com/armin-meh82/todo-api/internal/todo"
 	"github.com/armin-meh82/todo-api/internal/user"
@@ -11,9 +16,15 @@ import (
 func SetupRouter(
 	userHandler *user.Handler,
 	todoHandler *todo.Handler,
+	jwtSecret string,
 ) *gin.Engine {
 
 	r := gin.Default()
+
+	r.GET(
+		"/swagger/*any",
+		ginSwagger.WrapHandler(swaggerFiles.Handler),
+	)
 
 	api := r.Group("/api")
 
@@ -31,7 +42,9 @@ func SetupRouter(
 
 	todoRoutes := api.Group("/todos")
 
-	todoRoutes.Use(auth.AuthMiddleware())
+	todoRoutes.Use(
+		auth.AuthMiddleware(jwtSecret),
+	)
 
 	todoRoutes.POST(
 		"",

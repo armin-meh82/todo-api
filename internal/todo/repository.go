@@ -1,28 +1,71 @@
 package todo
 
 import (
+	"context"
+
 	"github.com/armin-meh82/todo-api/models"
 	"gorm.io/gorm"
 )
 
-type Repository struct {
+type Repository interface {
+	Create(
+		ctx context.Context,
+		todo *models.Todo,
+	) error
+
+	FindByID(
+		ctx context.Context,
+		id uint,
+	) (*models.Todo, error)
+
+	FindByUserID(
+		ctx context.Context,
+		userID uint,
+	) ([]models.Todo, error)
+
+	Update(
+		ctx context.Context,
+		todo *models.Todo,
+	) error
+
+	Delete(
+		ctx context.Context,
+		todo *models.Todo,
+	) error
+}
+
+type repository struct {
 	db *gorm.DB
 }
 
-func NewRepository(db *gorm.DB) *Repository {
-	return &Repository{
+func NewRepository(db *gorm.DB) Repository {
+	return &repository{
 		db: db,
 	}
 }
 
-func (r *Repository) Create(todo *models.Todo) error {
-	return r.db.Create(todo).Error
+func (r *repository) Create(
+	ctx context.Context,
+	todo *models.Todo,
+) error {
+
+	return r.db.
+		WithContext(ctx).
+		Create(todo).
+		Error
 }
 
-func (r *Repository) FindByID(id uint) (*models.Todo, error) {
+func (r *repository) FindByID(
+	ctx context.Context,
+	id uint,
+) (*models.Todo, error) {
+
 	var todo models.Todo
 
-	err := r.db.First(&todo, id).Error
+	err := r.db.
+		WithContext(ctx).
+		First(&todo, id).
+		Error
 
 	if err != nil {
 		return nil, err
@@ -31,20 +74,40 @@ func (r *Repository) FindByID(id uint) (*models.Todo, error) {
 	return &todo, nil
 }
 
-func (r *Repository) FindByUserID(userID uint) ([]models.Todo, error) {
+func (r *repository) FindByUserID(
+	ctx context.Context,
+	userID uint,
+) ([]models.Todo, error) {
+
 	var todos []models.Todo
 
 	err := r.db.
+		WithContext(ctx).
 		Where("user_id = ?", userID).
-		Find(&todos).Error
+		Find(&todos).
+		Error
 
 	return todos, err
 }
 
-func (r *Repository) Update(todo *models.Todo) error {
-	return r.db.Save(todo).Error
+func (r *repository) Update(
+	ctx context.Context,
+	todo *models.Todo,
+) error {
+
+	return r.db.
+		WithContext(ctx).
+		Save(todo).
+		Error
 }
 
-func (r *Repository) Delete(todo *models.Todo) error {
-	return r.db.Delete(todo).Error
+func (r *repository) Delete(
+	ctx context.Context,
+	todo *models.Todo,
+) error {
+
+	return r.db.
+		WithContext(ctx).
+		Delete(todo).
+		Error
 }
